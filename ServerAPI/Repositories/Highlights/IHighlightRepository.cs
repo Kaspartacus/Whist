@@ -45,5 +45,6 @@ public interface IHighlightRepository
         string? searchTerm = null,
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        bool includePrivate = true);
+        bool includePrivate = true,
+        int? privateOwnerUserId = null);
 }

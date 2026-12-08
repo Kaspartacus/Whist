@@ -11,6 +11,29 @@ namespace Whist.Tests;
 
 public sealed class HighlightControllerTests
 {
+    [Theory]
+    [InlineData(false, false, false, null)]
+    [InlineData(true, false, true, 1)]
+    [InlineData(true, true, true, null)]
+    public async Task GetPaged_PreservesTotalAndPassesVisibilityToRepository(
+        bool authenticated, bool admin, bool expectedIncludePrivate, int? expectedOwner)
+    {
+        var repository = new FakeHighlightRepository(null) { PagedTotalCount = 19 };
+        var controller = CreateController(repository, userId: 1);
+        var claims = new List<Claim> { new("sub", "1") };
+        if (admin) claims.Add(new Claim(ClaimTypes.Role, "Admin"));
+        controller.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            claims, authenticated ? "Test" : null));
+
+        var result = await controller.GetPaged(page: 2, pageSize: 6);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var paged = Assert.IsType<PagedResult<Highlight>>(ok.Value);
+        Assert.Equal(19, paged.TotalCount);
+        Assert.Equal(expectedIncludePrivate, repository.IncludePrivate);
+        Assert.Equal(expectedOwner, repository.PrivateOwnerUserId);
+    }
+
     [Fact]
     public async Task Create_PreservesRequestedHighlightDate()
     {
@@ -108,11 +131,19 @@ public sealed class HighlightControllerTests
         public bool UpdateCalled { get; private set; }
         public bool DeleteCalled { get; private set; }
         public Highlight? AddedHighlight { get; private set; }
+        public int? PagedTotalCount { get; init; }
+        public bool IncludePrivate { get; private set; }
+        public int? PrivateOwnerUserId { get; private set; }
 
         public Task<IEnumerable<Highlight>> GetAll() => Task.FromResult<IEnumerable<Highlight>>(_highlight is null ? [] : [_highlight]);
         public Task<Highlight?> GetById(int id) => Task.FromResult(_highlight?.Id == id ? _highlight : null);
-        public Task<PagedResult<Highlight>> GetPaged(int page, int pageSize, string? searchTerm = null, DateTime? fromDate = null, DateTime? toDate = null, bool includePrivate = true)
-            => Task.FromResult(new PagedResult<Highlight>(_highlight is null ? [] : [_highlight], _highlight is null ? 0 : 1, page, pageSize));
+        public Task<PagedResult<Highlight>> GetPaged(int page, int pageSize, string? searchTerm = null, DateTime? fromDate = null, DateTime? toDate = null, bool includePrivate = true, int? privateOwnerUserId = null)
+        {
+            IncludePrivate = includePrivate;
+            PrivateOwnerUserId = privateOwnerUserId;
+            return Task.FromResult(new PagedResult<Highlight>(
+                _highlight is null ? [] : [_highlight], PagedTotalCount ?? (_highlight is null ? 0 : 1), page, pageSize));
+        }
 
         public Task<Highlight> Add(Highlight highlight)
         {
