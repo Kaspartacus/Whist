@@ -90,14 +90,9 @@ public class HighlightController : ControllerBase
         [FromQuery] DateTime? toDate = null)
     {
         var includePrivate = User.Identity?.IsAuthenticated == true;
-        var result = await _repository.GetPaged(page, pageSize, searchTerm, fromDate, toDate, includePrivate);
-
-        if (includePrivate && !User.IsInRole("Admin"))
-        {
-            var userId = GetCurrentUserId();
-            var allowedItems = result.Items.Where(item => !item.IsPrivate || item.UserId == userId).ToList();
-            result = new PagedResult<Highlight>(allowedItems, allowedItems.Count, page, pageSize);
-        }
+        int? privateOwnerUserId = includePrivate && !User.IsInRole("Admin") ? GetCurrentUserId() : null;
+        var result = await _repository.GetPaged(
+            page, pageSize, searchTerm, fromDate, toDate, includePrivate, privateOwnerUserId);
 
         return Ok(result);
     }

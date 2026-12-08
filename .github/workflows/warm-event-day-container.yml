@@ -1,13 +1,16 @@
 name: Warm event day container
 
 on:
-  schedule:
+  # Disabled: minimum replicas are now managed directly in Azure.
+  # To restore calendar-based scaling, uncomment the schedule and remove
+  # the job-level `if: false` guard below.
+  # schedule:
     # GitHub cron uses UTC. These two start slots cover 17:55 in Denmark
     # across winter/summer time; the script below skips the early DST mismatch.
-    - cron: "55 15,16 * * *"
+  #   - cron: "55 15,16 * * *"
     # These two stop slots cover 03:05 in Denmark across winter/summer time;
     # the script below skips the early DST mismatch but allows delayed GitHub runs.
-    - cron: "5 1,2 * * *"
+  #   - cron: "5 1,2 * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -25,6 +28,8 @@ permissions:
 
 jobs:
   warm-event-day-container:
+    # Also prevent manual runs from overwriting the Azure setting.
+    if: false
     name: Manage Container App minimum replicas
     runs-on: ubuntu-latest
 

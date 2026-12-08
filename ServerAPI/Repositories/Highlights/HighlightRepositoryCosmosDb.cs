@@ -34,7 +34,8 @@ public class HighlightRepositoryCosmosDb : IHighlightRepository
         string? searchTerm = null,
         DateTime? fromDate = null,
         DateTime? toDate = null,
-        bool includePrivate = true)
+        bool includePrivate = true,
+        int? privateOwnerUserId = null)
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 6;
@@ -44,6 +45,8 @@ public class HighlightRepositoryCosmosDb : IHighlightRepository
 
         if (!includePrivate)
             query = query.Where(h => !h.IsPrivate);
+        else if (privateOwnerUserId.HasValue)
+            query = query.Where(h => !h.IsPrivate || h.UserId == privateOwnerUserId.Value);
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
